@@ -1,0 +1,80 @@
+
+name: LAB11 - CafeSerra CI/CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cafeserra-production
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: CI - Build e Testes
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar codigo
+        uses: actions/checkout@v4
+
+      - name: Validar arquivos
+        run: |
+          test -s index.html
+          test -f Dockerfile
+
+      - name: Construir imagem Docker
+        run: docker build -t cafeserra:test .
+
+      - name: Iniciar container de teste
+        run: |
+          docker run -d --name cafeserra-test \
+            -p 8080:80 cafeserra:test
+
+      - name: Testar disponibilidade
+        run: |
+          curl --fail --retry 10 \
+            --retry-connrefused \
+            --retry-delay 2 \
+            http://localhost:8080
+
+      - name: Limpar ambiente de teste
+        if: always()
+        run: docker rm -f cafeserra-test || true
+
+  deploy:
+    name: CD - Publicacao AWS EC2
+    needs: build
+    runs-on: [self-hosted, linux, x64, lab11-coopcafe]
+
+    steps:
+      - name: Baixar codigo atualizado
+        uses: actions/checkout@v4
+
+      - name: Construir imagem de producao
+        run: docker build -t cafeserra:${{ github.sha }} .
+
+      - name: Publicar nova versao
+        run: |
+          docker rm -f coopcafe || true
+          docker rm -f cafeserra || true
+
+          docker run -d \
+            --name cafeserra \
+            --restart unless-stopped \
+            -p 80:80 \
+            cafeserra:${{ github.sha }}
+
+      - name: Validar publicacao
+        run: |
+          curl --fail --retry 10 \
+            --retry-connrefused \
+            --retry-delay 2 \
+            http://localhost:80
+
+      - name: Verificar container
+        run: docker ps
