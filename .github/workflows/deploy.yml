@@ -24,8 +24,20 @@ jobs:
 
       - name: Validar arquivos
         run: |
-          test -s index.html
-          test -f Dockerfile
+          echo "Arquivos encontrados:"
+          ls -la
+
+          if [ ! -s index.html ]; then
+            echo "ERRO: index.html ausente ou vazio"
+            exit 1
+          fi
+
+          if [ ! -f Dockerfile ]; then
+            echo "ERRO: Dockerfile nao encontrado"
+            exit 1
+          fi
+
+          echo "Arquivos validados com sucesso"
 
       - name: Construir imagem Docker
         run: docker build -t cafeserra:test .
