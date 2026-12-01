@@ -83,10 +83,18 @@ jobs:
 
       - name: Validar publicacao
         run: |
-          curl --fail --retry 10 \
-            --retry-connrefused \
-            --retry-delay 2 \
+          echo "Aguardando inicializacao do Nginx..."
+          sleep 10
+
+          curl --fail \
+            --retry 15 \
+            --retry-all-errors \
+            --retry-delay 3 \
+            --connect-timeout 5 \
+            --max-time 10 \
             http://localhost:80
+
+          echo "Publicacao realizada com sucesso!"
 
       - name: Verificar container
         run: docker ps
